@@ -50,28 +50,29 @@ function mapBackground(ctx) {
   }
   ctx.stroke();
 
-  const plots = [
-    [338, 10, 238, 81, 8, 5],
-    [355, 159, 221, 77, 7, 2],
-    [22, 10, 211, 81, 7, 2],
-    [22, 159, 211, 77, 7, 2],
-  ];
-  ctx.fillStyle = "#303c48";
-  ctx.strokeStyle = "#465463";
-  for (const [x, y, w, h, columns, rows] of plots) {
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeRect(x, y, w, h);
-    ctx.beginPath();
-    for (let col = 1; col < columns; col++) {
-      ctx.moveTo(x + w * col / columns, y);
-      ctx.lineTo(x + w * col / columns, y + h);
-    }
-    for (let row = 1; row < rows; row++) {
-      ctx.moveTo(x, y + h * row / rows);
-      ctx.lineTo(x + w, y + h * row / rows);
-    }
-    ctx.stroke();
+  ctx.fillStyle = "#354452";
+  ctx.strokeStyle = "#637180";
+  ctx.fillRect(373, 10, 202, 39);
+  ctx.strokeRect(373, 10, 202, 39);
+  ctx.fillStyle = "#2c3945";
+  ctx.fillRect(331, 57, 244, 36);
+  ctx.strokeRect(331, 57, 244, 36);
+  ctx.beginPath();
+  for (let x = 348; x < 575; x += 17) {
+    ctx.moveTo(x, 57);
+    ctx.lineTo(x, 67);
+    ctx.moveTo(x, 82);
+    ctx.lineTo(x, 93);
   }
+  ctx.stroke();
+  ctx.fillStyle = "#293742";
+  ctx.strokeStyle = "#3b4d59";
+  ctx.fillRect(35, 21, 138, 43);
+  ctx.strokeRect(35, 21, 138, 43);
+  ctx.fillRect(36, 175, 113, 44);
+  ctx.strokeRect(36, 175, 113, 44);
+  ctx.fillRect(432, 176, 122, 45);
+  ctx.strokeRect(432, 176, 122, 45);
 
   ctx.fillStyle = "#4b5865";
   ctx.fillRect(0, 104, 600, 42);
@@ -102,8 +103,9 @@ function mapBackground(ctx) {
   ctx.font = "600 11px Menlo, monospace";
   ctx.fillStyle = "#d2dbe5";
   ctx.fillText("MAIN ROAD", 30, 93);
-  ctx.fillText("CAR PARK EXIT", 340, 66);
-  ctx.fillText("SIDE ROAD", 327, 211);
+  ctx.fillText("SHOPPING CENTRE", 390, 35);
+  ctx.fillText("CAR PARK EXIT", 323, 81);
+  ctx.fillText("SIDE ROAD", 320, 211);
   ctx.fillStyle = "#b1bfce";
   ctx.fillText("OUTBOUND →", 480, 100);
 }

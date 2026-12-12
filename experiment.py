@@ -2,13 +2,15 @@
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
+import gzip
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
 import secrets
 import sys
 from time import monotonic, sleep
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from traffic import DURATION, LocalModel, Plan, Simulation, Sumo, recommendation
@@ -33,21 +35,27 @@ def settings():
     }
 
 
-def request(origin, path, token, body=None, *, wait=20):
+def request(origin, path, token, body=None, *, wait=75):
     deadline = monotonic() + wait
-    headers = {"X-Split-Token": token, "Connection": "close", "Content-Type": "application/json"}
+    headers = {"X-Split-Token": token, "Connection": "close", "Content-Type": "application/json",
+               "Accept-Encoding": "gzip"}
     data = None if body is None else json.dumps(body).encode()
     while True:
         try:
-            with urlopen(Request(origin + path, data=data, headers=headers), timeout=8) as response:
-                return json.load(response)
+            remaining = deadline - monotonic()
+            with urlopen(Request(origin + path, data=data, headers=headers),
+                         timeout=max(1, min(25, remaining))) as response:
+                payload = response.read()
+                if response.headers.get("Content-Encoding") == "gzip":
+                    payload = gzip.decompress(payload)
+                return json.loads(payload)
         except HTTPError as error:
             if error.code not in {408, 429, 500, 502, 503, 504} or monotonic() >= deadline:
                 raise RuntimeError(f"Worker {path} returned HTTP {error.code}") from error
-        except (OSError, URLError) as error:
+        except (OSError, HTTPException, EOFError, json.JSONDecodeError) as error:
             if monotonic() >= deadline:
-                raise RuntimeError(f"Worker {path} did not respond") from error
-        sleep(.4)
+                raise RuntimeError(f"Worker {path} did not return complete frames ({type(error).__name__})") from error
+        sleep(.65)
 
 
 def cleanup(sandbox):

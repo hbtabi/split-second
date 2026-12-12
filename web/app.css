@@ -104,6 +104,15 @@ progress::-moz-progress-bar { background: var(--accent); }
 .metrics-help { margin-top: 11px; color: var(--muted); font-size: .74rem; line-height: 1.55; }
 .metrics-help p { max-width: 690px; padding-top: 5px; }
 .grid.frozen .map { animation: split .63s ease-out both; }
+.grid.frozen .plan { animation: branch .42s ease-out both; }
+.grid.frozen .plan:nth-child(1) { --branch-x: 14px; --branch-y: 10px; }
+.grid.frozen .plan:nth-child(2) { --branch-x: -14px; --branch-y: 10px; }
+.grid.frozen .plan:nth-child(3) { --branch-x: 14px; --branch-y: -10px; }
+.grid.frozen .plan:nth-child(4) { --branch-x: -14px; --branch-y: -10px; }
+@keyframes branch {
+  from { transform: translate(var(--branch-x), var(--branch-y)); opacity: .55; }
+  to { transform: translate(0, 0); opacity: 1; }
+}
 @keyframes split {
   0%, 25% { box-shadow: inset 0 0 0 2px var(--accent); filter: brightness(1.25); }
   100% { box-shadow: inset 0 0 0 0 transparent; filter: none; }
@@ -130,5 +139,5 @@ progress::-moz-progress-bar { background: var(--accent); }
   .verdict { align-items: flex-start; flex-direction: column; gap: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .grid.frozen .map { animation: none; }
+  .grid.frozen .plan, .grid.frozen .map { animation: none; }
 }
