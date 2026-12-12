@@ -34,7 +34,7 @@ def offline(output, recordings=()):
     inline = json.dumps(replays, separators=(",", ":")).replace("<", r"\u003c")
     entry = "<script>window.SPLIT_REPLAYS=" + inline + ";</script>"
     entry += "<script>" + (WEB / "app.js").read_text() + "</script>"
-    html = html.replace('<script defer src="/app.js"></script>', "")
+    html = html.replace('  <script defer src="/app.js"></script>\n', "")
     html = html.replace("</body>", entry + "</body>")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html)
@@ -49,17 +49,17 @@ class Job:
         self.events.append({"event": event, **data})
 
 
-def make_handler(mode, pace, replay_root):
+def make_handler(mode, pace, replay_root, *, fixed_freeze=False):
     lock = Lock()
     jobs = {}
-    preview = run_local(35, lambda *_: None)
+    preview = run_local(35, lambda *_: None, fixed_freeze=fixed_freeze)
 
     def start(ident, job, pressure):
         try:
             if mode == "archil":
-                result = run_archil(pressure, job.emit, pace=pace)
+                result = run_archil(pressure, job.emit, pace=pace, fixed_freeze=fixed_freeze)
             else:
-                result = run_local(pressure, job.emit, sumo=mode == "sumo", pace=pace)
+                result = run_local(pressure, job.emit, sumo=mode == "sumo", pace=pace, fixed_freeze=fixed_freeze)
             write_replay(replay_root / f"{ident}.json", result)
             job.emit("result", {"winner": result["winner"], "replay": f"/api/replays/{ident}"})
         except RuntimeError as error:
@@ -181,10 +181,15 @@ def main():
     proof.add_argument("--pressure", type=pressure_arg, default=35)
     proof.add_argument("--keep", action="store_true", help="Leave the public workers up until their timeouts")
     proof.add_argument("--out", type=Path, default=ROOT / "runs" / "proof.json")
+    live = sub.add_parser("live", help="Run four Archil forks and save the measured replay")
+    live.add_argument("--pressure", type=pressure_arg, required=True)
+    live.add_argument("--out", type=Path, required=True)
     record = sub.add_parser("record", help="Generate a comparison replay without Archil")
     record.add_argument("--pressure", type=pressure_arg, default=35)
     record.add_argument("--sumo", action="store_true")
     record.add_argument("--out", type=Path, default=ROOT / "runs" / "local.json")
+    for command in (serve, proof, live, record):
+        command.add_argument("--fixed-freeze", action="store_true", help="Use the 176-second freeze for regression checks")
     preview = sub.add_parser("offline", help="Export a standalone interactive preview")
     preview.add_argument("--recording", action="append", type=Path, default=[],
                          help="Embed a saved comparison replay, repeat for multiple traffic settings")
@@ -198,7 +203,7 @@ def main():
             print(data.get("stage", "Traffic frozen"), flush=True)
 
     if args.command == "serve":
-        handler = make_handler(args.mode, args.pace, args.runs)
+        handler = make_handler(args.mode, args.pace, args.runs, fixed_freeze=args.fixed_freeze)
         with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
             print(f"Open http://localhost:{args.port} · {args.mode} mode", flush=True)
             server.serve_forever()
@@ -206,10 +211,11 @@ def main():
         offline(args.out, args.recording)
         print(args.out)
     else:
-        if args.command == "proof":
-            result = run_archil(args.pressure, emit, proof_only=True, keep=args.keep, pace=0)
+        if args.command in {"proof", "live"}:
+            result = run_archil(args.pressure, emit, proof_only=args.command == "proof",
+                                keep=getattr(args, "keep", False), pace=0, fixed_freeze=args.fixed_freeze)
         else:
-            result = run_local(args.pressure, emit, sumo=args.sumo)
+            result = run_local(args.pressure, emit, sumo=args.sumo, fixed_freeze=args.fixed_freeze)
         write_replay(args.out, result)
         print(result["winner"]["sentence"])
         print(args.out)

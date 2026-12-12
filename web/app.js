@@ -268,22 +268,42 @@ async function showQueue(frames, baseline) {
 
 function showProof(proof, recorded) {
   const evidence = byId("evidence");
-  byId("fork-badge").textContent = "Forked on Archil in " + proof.fork_wall_ms.toLocaleString("en-GB") + " ms";
-  byId("fork-detail").textContent = (recorded ? "Recorded · " : "") + proof.vehicles + " cars matched across " + proof.matching_copies + " sandboxes";
+  const timings = proof.timings;
+  const msText = value => value.toLocaleString("en-GB") + " ms";
+  byId("fork-badge").textContent = timings ? "Forked on Archil in " + msText(timings.fork_api_ms) : "Archil fork capture";
+  byId("fork-ready").hidden = !timings;
+  if (timings) byId("fork-ready").textContent = "ready in " + (timings.ready_ms / 1000).toFixed(2) + " s";
+  const queue = Object.values(proof.queues).reduce((sum, n) => sum + n, 0);
+  byId("fork-detail").textContent = (recorded ? "Recorded · " : "") + proof.vehicles + " cars matched across " + proof.matching_copies +
+    " sandboxes · " + queue + " queued at " + proof.time + " s";
+  const freezeReasons = { fixed: "Fixed fallback", time_cap: "Time cap", side_queue_plateau: "Side-road queue plateau" };
   const fields = [
     ["Freeze time", proof.time + " s"],
-    ["Vehicle positions", proof.positions_sha256],
-    ["Future arrivals", proof.arrivals_sha256],
-    ["Process memory", proof.memory_sha256],
+    ["Total queue", String(queue)],
+    ["Side-road queue", String(proof.queues.side)],
   ];
+  if (proof.freeze_reason) fields.push(["Freeze trigger", freezeReasons[proof.freeze_reason]]);
+  if (timings) {
+    fields.push(["Pause / checkpoint", msText(timings.pause_ms)],
+      ["Fork API only", msText(timings.fork_api_ms)],
+      ["Boot and reachability", msText(timings.boot_reachable_ms)],
+      ["Reconnect and verify", msText(timings.state_verified_ms)],
+      ["Freeze to verification", msText(timings.freeze_to_verified_ms)]);
+  } else {
+    fields.push(["Legacy pause through startup", msText(proof.fork_wall_ms)]);
+  }
+  for (const [label, hash] of [["Vehicle positions", proof.positions_sha256],
+    ["Future arrivals", proof.arrivals_sha256], ["Process memory", proof.memory_sha256]]) {
+    fields.push([label, hash.slice(0, 10), hash]);
+  }
   const facts = byId("fork-facts");
   facts.replaceChildren();
-  for (const [label, value] of fields) {
+  for (const [label, value, fullValue] of fields) {
     const term = document.createElement("dt");
     term.textContent = label;
     const detail = document.createElement("dd");
-    detail.textContent = value.slice(0, 10);
-    detail.title = value;
+    detail.textContent = value;
+    if (fullValue) detail.title = fullValue;
     facts.append(term, detail);
   }
   evidence.hidden = false;
@@ -325,8 +345,12 @@ function replayData(data) {
       || typeof data.winner.sentence !== "string") {
     throw new Error("This file is not a complete Split Second replay.");
   }
+  const timingKeys = ["pause_ms", "fork_api_ms", "boot_reachable_ms", "state_verified_ms", "ready_ms", "freeze_to_verified_ms"];
+  const validTimings = data.proof?.timings
+    ? timingKeys.every(key => Number.isFinite(data.proof.timings[key]) && data.proof.timings[key] >= 0)
+    : Number.isFinite(data.proof?.fork_wall_ms);
   if (data.mode === "archil"
-      && (!Number.isFinite(data.proof?.fork_wall_ms)
+      && (!validTimings || !Number.isFinite(data.proof?.queues?.side)
         || ![data.proof?.positions_sha256, data.proof?.arrivals_sha256, data.proof?.memory_sha256]
           .every((hash) => typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash)))) {
     throw new Error("This Archil replay is missing its fork evidence.");

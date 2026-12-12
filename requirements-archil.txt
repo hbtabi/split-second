@@ -1,1 +1,2 @@
 archil==0.27.0
+httpx[http2,socks]>=0.27

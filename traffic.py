@@ -1,5 +1,6 @@
 """Deterministic demand, signal plans, and metrics for the Boxing Day junction."""
 
+from collections import deque
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -13,7 +14,10 @@ from pathlib import Path
 SEED = 2612
 DURATION = 300
 ROADS = ("main", "side", "park")
-WARMUP = 176
+FIXED_FREEZE = 176
+MIN_WARMUP = 144
+MAX_WARMUP = 240
+QUEUE_PLATEAU = 12
 CENTRE = 205
 
 @dataclass(frozen=True)
@@ -41,7 +45,7 @@ def demand(pressure):
     arrivals = []
     for index, road in enumerate(ROADS):
         rng = random.Random(SEED + index)
-        fractions = [rng.random() for _ in range(WARMUP + DURATION + 1)]
+        fractions = [rng.random() for _ in range(MAX_WARMUP + DURATION + 1)]
         base = {"main": .215, "side": .038 + pressure * .0036, "park": .128}[road]
         for second, draw in enumerate(fractions):
             surge = 1.42 if 55 <= second < 189 else 1
@@ -194,7 +198,7 @@ class LocalModel:
 
 
 class Simulation:
-    def __init__(self, pressure, engine):
+    def __init__(self, pressure, engine, *, fixed_freeze=False):
         self.arrivals = demand(pressure)
         self.engine = engine(self.arrivals)
         self.remaining = iter(self.arrivals)
@@ -209,12 +213,26 @@ class Simulation:
         self.plan = None
         self.light = "rrr"
         self.before = "rrr"
-        self.warmup_frames = []
+        self.freeze_time = 0
+        recent = deque(maxlen=29)
         normal = choose_plans(dict.fromkeys(ROADS, 0))[0]
-        for _ in range(WARMUP):
+        limit = FIXED_FREEZE if fixed_freeze else MAX_WARMUP
+        reason = "fixed" if fixed_freeze else "time_cap"
+        previous_side = 0
+        flat_steps = 0
+        for _ in range(limit):
             self.tick(signals(normal.greens, self.time % (sum(normal.greens) + 12)))
-            if WARMUP - 28 <= self.time < WARMUP and (WARMUP - self.time) % 4 == 0:
-                self.warmup_frames.append(self.frame())
+            frame = self.frame()
+            recent.append(frame)
+            side = frame["queues"]["side"]
+            if not fixed_freeze and self.time > MIN_WARMUP:
+                flat_steps = flat_steps + 1 if 0 < side <= previous_side else 0
+                if flat_steps >= QUEUE_PLATEAU:
+                    reason = "side_queue_plateau"
+                    break
+            previous_side = side
+        self.freeze_time = self.time
+        self.warmup_frames = [{**frame, "t": frame["t"] - self.freeze_time} for frame in list(recent)[:-1:4]]
         self.before = self.light
         self.waits = dict.fromkeys(self.vehicles.keys() | self.pending, 0)
         self.frozen = self.frame()
@@ -222,9 +240,11 @@ class Simulation:
         self.proof = {
             "engine": self.engine.name, "time": self.time, "vehicles": len(self.vehicles),
             "positions_sha256": digest(self.vehicles),
-            "arrivals_sha256": digest([entry for entry in self.arrivals if entry[0] >= self.time]),
+            "arrivals_sha256": digest([entry for entry in self.arrivals
+                                       if self.freeze_time <= entry[0] < self.freeze_time + DURATION]),
             "memory_sha256": digest(self.nonce), "pending": len(self.pending),
             "queues": self.frozen["queues"],
+            "freeze_reason": reason,
             "plans": [plan.payload() for plan in self.candidates],
         }
 
@@ -254,7 +274,7 @@ class Simulation:
         self.plan = plan
 
     def advance(self, target):
-        elapsed = self.time - WARMUP
+        elapsed = self.elapsed
         if not self.plan or not elapsed <= target <= DURATION:
             raise ValueError("Invalid step target")
         while elapsed < target:
@@ -269,6 +289,10 @@ class Simulation:
             elapsed += 1
         return self.frame()
 
+    @property
+    def elapsed(self):
+        return self.time - self.freeze_time
+
     def frame(self):
         queues = dict.fromkeys(ROADS, 0)
         cars = []
@@ -280,7 +304,7 @@ class Simulation:
             cars.append([ident, round(x, 1), round(y, 1), round(angle), stopped])
         for ident in self.pending:
             queues[ident.split("-")[0]] += 1
-        return {"t": self.time - WARMUP, "signal": self.light, "cars": cars,
+        return {"t": self.elapsed, "signal": self.light, "cars": cars,
                 "queues": queues, "avg": round(sum(self.waits.values()) / max(len(self.waits), 1), 1),
                 "side": self.side_wait, "cleared": self.cleared, "sample": len(self.waits)}
 
