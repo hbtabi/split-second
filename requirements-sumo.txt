@@ -1,0 +1,2 @@
+eclipse-sumo==1.29.0
+libsumo==1.29.0

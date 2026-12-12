@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12161d">
+  <title>Split Second · Traffic signal lab</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="wordmark"><span class="logo" aria-hidden="true"></span>Split Second</div>
+      <div class="top-right">
+        <span id="mode" class="mode">Connecting</span>
+        <label class="text-button">Import replay<input type="file" id="import" accept=".json,application/json"></label>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <header class="intro">
+      <h1>Boxing Day at the shopping centre</h1>
+      <p>Test four futures of the same traffic jam at once.</p>
+    </header>
+
+    <div class="workspace">
+      <aside class="run-panel" aria-label="Run controls">
+        <form id="controls" class="controls">
+          <div class="control-label">
+            <label for="pressure">Side-road traffic</label>
+            <output for="pressure" id="pressure-value">35%</output>
+          </div>
+          <input id="pressure" type="range" min="0" max="100" value="35">
+          <div class="range-labels" aria-hidden="true"><span>Light</span><span>Heavy</span></div>
+          <button class="primary" id="try" type="submit" disabled>Try 4 plans <span aria-hidden="true">↗</span></button>
+        </form>
+        <section class="run-status" aria-label="Run status">
+          <h2>Simulation clock</h2>
+          <div id="clock">00:00 <span>/ 05:00</span></div>
+          <progress id="progress" max="300" value="0" aria-label="Simulated time elapsed"></progress>
+          <p id="stage" role="status">Ready</p>
+        </section>
+        <section id="evidence" class="evidence" aria-label="Archil fork evidence" hidden>
+          <h2 id="fork-badge"></h2>
+          <p id="fork-detail"></p>
+          <details>
+            <summary>Snapshot evidence</summary>
+            <dl id="fork-facts"></dl>
+          </details>
+        </section>
+      </aside>
+
+      <section class="comparison" aria-label="Junction comparison">
+        <div class="comparison-bar">
+          <h2 id="map-heading">Junction at the split</h2>
+          <div class="legend" aria-label="Map legend"><span><i class="moving"></i> Moving</span><span><i class="stopped"></i> Stopped</span></div>
+        </div>
+        <p class="notice" id="notice" role="alert" hidden></p>
+        <section id="verdict" class="verdict" aria-live="polite" hidden>
+          <div>
+            <h2 id="winner-label"></h2>
+            <p id="sentence"></p>
+          </div>
+          <div class="verdict-actions"><button type="button" class="minor" id="replay">Replay</button><a class="minor" id="download" download="split-second-replay.json">Save JSON</a></div>
+        </section>
+        <div id="grid" class="grid"></div>
+        <div id="playback" class="playback" hidden>
+          <button type="button" class="minor" id="pause-replay">Pause</button>
+          <label class="sr-only" for="seek">Replay position</label>
+          <input id="seek" type="range" min="0" max="60" value="0">
+          <output id="seek-time" for="seek">00:00</output>
+        </div>
+        <details class="metrics-help">
+          <summary>How waits are measured</summary>
+          <p>Average stopped time includes time spent waiting to enter a backed-up lane. The longest side-road wait is one driver’s total stopped time during the five-minute comparison. A car counts as cleared when it leaves the junction. The recommendation ranks plans by shortest average stopped time, then shortest side-road wait, then most cars cleared.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <template id="plan-template">
+    <article class="plan">
+      <div class="plan-top">
+        <span class="plan-letter"></span>
+        <div class="plan-name"><h3></h3><p></p></div>
+        <span class="flag" hidden>Recommended</span>
+      </div>
+      <div class="map"><canvas role="img"></canvas></div>
+      <dl class="stats">
+        <div><dt>Avg. stopped</dt><dd data-key="avg">—</dd></div>
+        <div><dt>Longest side wait</dt><dd data-key="side">—</dd></div>
+        <div><dt>Cars cleared</dt><dd data-key="cleared">—</dd></div>
+      </dl>
+    </article>
+  </template>
+</body>
+</html>
