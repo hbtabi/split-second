@@ -17,11 +17,11 @@ python3.12 split_second.py offline \
 open runs/Split-Second.html
 ```
 
-Click **Try 4 plans** at 35%, then move the slider to 15% and run it again. The recommended plan changes from longer side-road green to a shorter cycle. The replay timeline lets you pause and inspect how the queues change.
+Click **Try 4 plans** at 35%, then move the slider to 15% and run it again. The recommended plan changes from longer side-road green to normal lights. The replay timeline lets you pause and inspect how the queues change. The repository also includes the 60% capture, which you can load through **Import replay**.
 
 ## Run live on Archil
 
-Use Python 3.12. On a Mac, run these commands from the checkout.
+Use Python 3.12. On a Mac, run these commands in Terminal.
 
 ```sh
 git clone https://github.com/hbtabi/split-second.git
@@ -78,16 +78,25 @@ flowchart TB
 
 ## Measured on Archil
 
-These runs started from matched positions, clocks and future arrivals across all branches. Traffic settings use the same seeded demand generator and a different side-road arrival rate.
+The three live runs used the automatic queue freeze. The orchestrator matched the positions, clocks, future arrivals and memory marker across all four workers before advancing traffic.
 
-| Side-road traffic | Plan | Avg. stopped per car | Longest side-road wait | Cars cleared |
-|---|---|---:|---:|---:|
-| 15% | A · Normal lights | 35.4 s | 120 s | 126 |
-| 15% | C · Shorter cycle | **32.4 s** | **113 s** | **128** |
-| 35% | A · Normal lights | 60.5 s | 264 s | 125 |
-| 35% | D · Longer side green | **52.7 s** | **99 s** | **135** |
+| Side-road traffic | Freeze | Total queued / side-road queued | Plan | Avg. stopped per car | Longest side-road wait | Cars cleared |
+|---|---:|---:|---|---:|---:|---:|
+| 15% | 156 s | 20 / 4 | **A · Normal lights** | 32.4 s | 106 s | 128 |
+| 35% | 191 s | 33 / 13 | A · Normal lights | 58.3 s | 240 s | 125 |
+| 35% | 191 s | 33 / 13 | **D · Longer side green** | 55.1 s | 87 s | 132 |
+| 60% | 189 s | 57 / 38 | A · Normal lights | 92.2 s | 286 s | 123 |
+| 60% | 189 s | 57 / 38 | **D · Longer side green** | 84.2 s | 232 s | 132 |
 
-At 35%, four sandboxes matched on 55 visible cars and fork startup took **8,889 ms** in the included capture. At 15%, four sandboxes matched on 42 cars and fork startup took **8,382 ms**. The two-plan proof reproduced the 35% wait results with the source as A and one live fork as D.
+| Run | Pause | Fork API | Boot and reachability after acknowledgement | Reconnect and verify | Ready | Freeze to verified |
+|---|---:|---:|---:|---:|---:|---:|
+| 35% two-plan proof | 4,358 ms | 5,680 ms | 4,562 ms | 3,467 ms | 10,242 ms | 18,067 ms |
+| 15% | 3,682 ms | 3,688 ms | 4,043 ms | 3,494 ms | 7,732 ms | 14,907 ms |
+| 35% | 3,680 ms | 3,269 ms | 4,390 ms | 4,071 ms | 7,659 ms | 15,409 ms |
+| 60% | 4,245 ms | 5,409 ms | 7,336 ms | 4,026 ms | 12,744 ms | 21,015 ms |
+| 35% fixed-freeze check | 3,744 ms | 3,677 ms | 4,540 ms | 5,038 ms | 8,216 ms | 16,999 ms |
+
+For the before/after check, the previous build at commit `3e29301` used the same 35% demand and a 176-second freeze. Its old badge measured **10,345 ms** through the SDK fork startup. The whole interval from freeze to verified state took **14,770 ms**. The updated fixed-freeze run reproduced the same vehicle positions and traffic metrics. Its comparable interval took **16,999 ms** in this sample. The separate API timing describes a smaller interval. More paired runs are needed to assess performance under varying network conditions.
 
 Metrics cover the five minutes after the split. Waiting to enter a backed-up lane counts toward stopped time. The longest side-road wait is the largest cumulative stopped time of any side-road driver. A car is cleared when it leaves the modelled junction. The agent reads the queue to tune plan D, then ranks the outcomes by lowest average stopped time, lowest side-road wait, and most cars cleared. The verdict needs no LLM key.
 
@@ -95,5 +104,5 @@ Metrics cover the five minutes after the split. Waiting to enter a backed-up lan
 
 - **0–15 s** — Show the Boxing Day queue. Click **Try 4 plans** and show the identical starting positions.
 - **15–45 s** — Show the live fork badge, moving cars and counters. Read the winning plan’s trade-off.
-- **45–75 s** — Lower side-road traffic to 15% and show why the shorter cycle wins. Use the included Archil recordings for a zero-compute take.
+- **45–75 s** — Lower side-road traffic to 15% and show why normal lights win on average stopped time. Use the included Archil recordings for a zero-compute take.
 - **75–90 s** — Open **Snapshot evidence** and show the matched positions, future arrivals and process memory.
